@@ -31,7 +31,6 @@ const MOCK_USERS: Record<string, { password: string; user: User }> = {
 };
 
 export const authStore = proxy<AuthStore>({
-  // Load from localStorage khi app khởi động (persist sau refresh)
   token: localStorage.getItem('mock_token') || null,
   user: JSON.parse(localStorage.getItem('mock_user') || 'null'),
   expiresAt: Number(localStorage.getItem('mock_expiresAt')) || null,
@@ -72,6 +71,6 @@ export const mockLogin = (email: string, password: string): Promise<{ token: str
       } else {
         reject(new Error('Email hoặc mật khẩu không đúng'));
       }
-    }, 600); 
+    }, 1600); 
   });
 };

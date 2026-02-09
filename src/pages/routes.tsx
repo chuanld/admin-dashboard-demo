@@ -8,7 +8,7 @@ import ErrorBoundary from '../components/ui/ErrorBoundary'
 //lazy loading routes
 const Dashboard = lazy(() => import('./Dashboard/DashboardPage'))
 const Editor = lazy(() => import('./Editor/EditorPage'))
-const Search = lazy(() => import('./Searchs/SearchPage'))
+const Search = lazy(() => import('./Search/SearchPage'))
 const MainLayout = lazy(() => import('../components/layout/MainLayout'))
 const LoginFormMock = lazy(()=> import('./Login/LoginForm.mock'))
 

@@ -16,10 +16,10 @@ const LayoutWrapper = styled.div`
 const Content = styled.main<{ collapsed: boolean }>`
   margin-left: ${({ collapsed }) => (collapsed ? "80px" : "256px")};
   margin-top: 64px;
-  padding: 24px;
+  background-color: var(--bg-secondary, #f4f6f9);
   flex: 1;
   transition: margin-left 0.3s ease;
-  background: #f4f6f9;
+  
 `;
 
 const MainLayout = () => {
@@ -52,8 +52,6 @@ const MainLayout = () => {
 
  
       localStorage.setItem('editor_json', JSON.stringify(updatedConfig));
-
-      console.log("Sidebar state synced to localStorage");
     } catch (err) {
       console.error("Failed to sync sidebar", err);
     }

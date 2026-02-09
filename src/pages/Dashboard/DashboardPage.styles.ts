@@ -77,30 +77,117 @@ export const MetricValue = styled.div`
   color: var(--text-primary);
 `;
 
+
+// Grid chứa các chart card
 export const ChartsGrid = styled.div`
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
   gap: 32px;
+  padding: 16px 0;
 
+  /* Responsive */
   @media (max-width: 1024px) {
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 24px;
+  }
+
+  @media (max-width: 768px) {
     grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 8px 0;
   }
 `;
 
+// Card chứa từng chart
 export const ChartCard = styled.div`
-  background: var(--card-bg);
-  border-radius: 12px;
+  background: var(--card-bg, #ffffff);
+  border-radius: 16px;
   padding: 24px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.04));
+  transition: all 0.25s ease;
+  position: relative;
+  overflow: hidden;
+
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1);
+    border-color: var(--primary-color, #6366f1);
+  }
+
+  /* Dark mode adjustment example */
+  @media (prefers-color-scheme: dark) {
+    background: var(--card-bg-dark, #1f2937);
+    border-color: var(--border-color-dark, rgba(255, 255, 255, 0.08));
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  }
+
+  /* Optional: loading state */
+  &[data-loading="true"] {
+    background: var(--skeleton-bg, #f3f4f6);
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(255, 255, 255, 0.4),
+        transparent
+      );
+      animation: loading 1.5s infinite;
+    }
+  }
+
+  @keyframes loading {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
 `;
 
+// Tiêu đề chart
 export const ChartTitle = styled.h2`
   font-size: 20px;
   font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 16px;
+  color: var(--text-primary, #111827);
+  margin: 0 0 20px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  /* Optional: thêm icon hoặc badge */
+  & > svg {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    color: var(--primary-color, #6366f1);
+  }
+
+  @media (max-width: 768px) {
+    font-size: 18px;
+    margin-bottom: 16px;
+  }
 `;
 
+// Bonus: Container cho phần nội dung chart (nếu cần)
+export const ChartContent = styled.div`
+  height: 320px;           // chiều cao mặc định, có thể override
+  min-height: 280px;
+  position: relative;
+
+  canvas {
+    width: 100% !important;
+    height: 100% !important;
+  }
+`;
+
+// Bonus: Subtitle / description dưới title
+export const ChartSubtitle = styled.p`
+  font-size: 14px;
+  color: var(--text-secondary, #6b7280);
+  margin: 0 0 16px 0;
+  line-height: 1.5;
+`;
 // Skeleton Loading
 export const SkeletonCard = styled.div`
   background: var(--border);
@@ -140,13 +227,16 @@ width: 100%;
 
 export const AnimatedMetricsGrid = styled(MetricsGrid)<{ $isVisible: boolean }>`
   overflow: hidden;
+  
   width: ${({ $isVisible }) => ($isVisible ? '100%' : '0')};
-  min-width: ${({ $isVisible }) => ($isVisible ? 'auto' : '0')};
-  padding: ${({ $isVisible }) => ($isVisible ? '0' : '0')};
-  margin: ${({ $isVisible }) => ($isVisible ? '0' : '0')};
-
-  opacity: ${({ $isVisible }) => ($isVisible ? '1' : '0')};
-
+  height: ${({ $isVisible }) => ($isVisible ? 'auto' : '0')};          // ← thêm cái này
+  min-height: ${({ $isVisible }) => ($isVisible ? 'auto' : '0')};      // phòng trường hợp
+  
+  padding: ${({ $isVisible }) => ($isVisible ? '16px' : '0')};         // điều chỉnh theo padding gốc
+  margin: ${({ $isVisible }) => ($isVisible ? '16px 0' : '0')};
+  
+  opacity: ${({ $isVisible }) => ($isVisible ? 1 : 0)};
+  
   > * {
     transform: ${({ $isVisible }) => 
       $isVisible ? 'translateX(0)' : 'translateX(-30px)'
@@ -155,8 +245,8 @@ export const AnimatedMetricsGrid = styled(MetricsGrid)<{ $isVisible: boolean }>`
 
   transition: 
     width 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-    min-width 0.5s ease,
-    opacity 0.4s ease,
+    height 0.5s cubic-bezier(0.4, 0, 0.2, 1),          // ← thêm transition height
+    opacity 0.4s ease 0.1s,                            // delay nhẹ cho mượt
     padding 0.5s ease,
     margin 0.5s ease;
 

@@ -8,23 +8,21 @@ import "ace-builds/src-noconflict/mode-json";
 import "ace-builds/src-noconflict/theme-monokai";
 import "ace-builds/src-noconflict/theme-github";
 import "ace-builds/src-noconflict/ext-language_tools";
-import { applyConfigFromJSON, configStore } from '../../store/configStore';
+import { applyConfigFromJSON, configStore, generateJSConfigCode, serializeConfigToJSON } from '../../store/configStore';
 import { useSnapshot } from 'valtio';
+import { toast } from 'react-toastify';
+import { getEditorStorageKey, getFromStorage, hasUnsavedChange, saveToStorage, validateJSON } from './utils';
 
-const defaultJSCode = `// Welcome to the JavaScript Editor
-function greet(name) {
-  return \`Hello, \${name}! Welcome to the admin panel.\`;
-}
+const defaultJSCode = `
+// Example: Update app configconfigStore.app.theme = "light";
+configStore.app.sidebarCollapsed = true;
 
-const user = {
-  name: "Admin",
-  role: "administrator",
-  active: true
-};
+configStore.editor.fontSize = 18;
+configStore.editor.debounceDelay = 1000;
 
-console.log(greet(user.name));
+configStore.features.realtimeChart = false;
 
-// Try editing me!
+console.log("Config applied from JS!");
 `;
 
 const defaultJSONCode = `{
@@ -50,48 +48,72 @@ const EditorPage = memo(() => {
   const [isTyping, setIsTyping] = useState<boolean>(false);
   const snap = useSnapshot(configStore)
   const [code, setCode] = useState<string>("");
+  const [lastExecuteJs, setLastExecuteJs] = useState<string>("");
 
   const prevModeRef = useRef<string>("");
 
-  const getStorageKey = () => `editor_${mode}`;
+  const storageKey = getEditorStorageKey(mode)
 
 
   useEffect(() => {
-    const storageKey = getStorageKey();
-    const savedCode = localStorage.getItem(storageKey);
+    const savedCode = getFromStorage(storageKey);
 
     if (savedCode !== null) {
-      setCode(savedCode);
+      if (mode === 'json') {
+        const generatedJSON = serializeConfigToJSON(configStore);
+        if (savedCode !== generatedJSON) {
+          setCode(generatedJSON)
+          // handleSyncConfigSwitch()
+          return
+        }
+        setCode(savedCode);
+      } else if (mode === 'javascript') {
+        const generatedJS = generateJSConfigCode(snap);
+        if (savedCode !== generatedJS) {
+          setCode(generatedJS);
+          // handleSyncConfigSwitch()
+          return
+        }
+        setCode(savedCode);
+      }
+    
     } else {
       if (mode === "javascript") {
-        setCode(defaultJSCode);
+        const generatedJS = generateJSConfigCode(snap) || null;
+        setCode(generatedJS || defaultJSCode);
       } else if (mode === "json") {
-        const initConfig = {
-          ...snap
-        }
-        console.log(initConfig,'init')
-        setCode(initConfig ? JSON.stringify(initConfig, null, 2) : defaultJSONCode);
+        const jsonString = serializeConfigToJSON(configStore);
+        if (jsonString !== code)
+        setCode(jsonString || defaultJSONCode);
+
       }
     }
 
-    prevModeRef.current = mode;
+    // prevModeRef.current = mode;
   }, [mode]);
+
+
+  // const handleSyncConfigSwitch = () => {
+  //   if (mode === "json") {
+  //     const jsonString = serializeConfigToJSON(configStore);
+  //     localStorage.setItem("editor_javascript", jsonString);
+  //   }
+  //   else if (mode === "javascript") {
+  //     const jsCode = generateJSConfigCode(snap);
+  //     localStorage.setItem('editor_json', jsCode);
+  //   }
+  // }
 
 
   const debouncedCode = useDebounce(code, snap.editor.debounceDelay || 2000);
 
 
   const [jsonError, setJsonError] = useState<string | null>(null);
+  const {valid, error} = validateJSON(debouncedCode)
 
   useEffect(() => {
     if (mode === "json") {
-      try {
-        JSON.parse(debouncedCode);
-        setJsonError(null);
-
-      } catch (e: any) {
-        setJsonError(e.message);
-      }
+      setJsonError(valid ? null : error)
     } else {
       setJsonError(null);
     }
@@ -103,11 +125,13 @@ const EditorPage = memo(() => {
 
 
     setIsTyping(false);
+
+
     console.log(`💾 Auto-saved [${mode}]`);
   }, [debouncedCode, mode, jsonError]);
 
 
-  const hasUnsavedChanges = code !== debouncedCode;
+  const hasUnsavedChanges = hasUnsavedChange(code, debouncedCode)
 
 
   const handleSave = () => {
@@ -117,18 +141,19 @@ const EditorPage = memo(() => {
     }
     if (mode === "json") {
       try {
-        const storageKey = getStorageKey();
-        localStorage.setItem(storageKey, debouncedCode);
+        saveToStorage(storageKey, debouncedCode);
         JSON.parse(debouncedCode);
         applyConfigFromJSON(debouncedCode);
+
+        //Sync to JS storage
+        const generatedJS = generateJSConfigCode(snap);
+        saveToStorage("editor_javascript", generatedJS);
       } catch {
         alert("Không thể lưu: JSON có lỗi cú pháp!");
         return;
       }
     }
-
-    const storageKey = getStorageKey();
-    localStorage.setItem(storageKey, code);
+    saveToStorage(storageKey, code);
     alert(`Đã lưu thủ công thành công cho mode ${mode.toUpperCase()}!`);
   };
 
@@ -136,6 +161,57 @@ const EditorPage = memo(() => {
     setCode(newCode);
     setIsTyping(true);
   }, []);
+
+
+  //Handle Execute JS Config
+  const handleExecuteJS = () => {
+    if (mode !== "javascript") return;
+
+    try {
+      const userFunction = new Function('configStore', code);
+
+
+      userFunction(configStore);
+      setLastExecuteJs(code);
+
+      alert("JS Config executed successfully! App updated.");
+
+
+      saveToStorage(storageKey, code);
+
+      //sync to JSON storage
+      const jsonString = serializeConfigToJSON(configStore);
+      saveToStorage("editor_json", jsonString);
+
+    } catch (err: any) {
+      alert(`JS Error: ${err.message}`);
+      console.error("JS Execute Error:", err);
+    }
+  };
+
+  useEffect(() => {
+    const prevMode = prevModeRef.current;
+    if (prevMode !== mode) {
+      
+     
+      if (prevModeRef.current === "javascript" && mode !== "javascript") {
+        if (
+          code !== lastExecuteJs &&
+          code.trim() !== defaultJSCode.trim()
+        ) {
+          toast.info(
+            "Code JavaScript của bạn chưa được Execute!\n" +
+            "Thay đổi sẽ không áp dụng vào app khi chuyển mode.",
+          );
+        }
+      }
+
+      // Cập nhật prevMode sau khi xử lý
+      prevModeRef.current = mode;
+    }
+  }, [mode, code]);
+
+
 
   return (
     <EditorContainer>
@@ -160,24 +236,48 @@ const EditorPage = memo(() => {
           <span>Debounce: 2000ms</span>
           {hasUnsavedChanges && <span style={{ color: '#f59e0b' }}>● Có thay đổi chưa lưu</span>}
 
-          <button
-            onClick={handleSave}
-            disabled={isTyping || (mode === "json" && !!jsonError)}
-            style={{
-              marginLeft: '16px',
-              padding: `8px 16px`,
-              fontSize: snap.app.baseFontSize,
-              cursor: isTyping || (mode === "json" && !!jsonError) ? 'not-allowed' : 'pointer',
-              background: isTyping || (mode === "json" && !!jsonError) ? '#9ca3af' : '#10b981',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              opacity: isTyping || (mode === "json" && !!jsonError) ? 0.6 : 1,
-              transition: 'all 0.2s ease',
-            }}
-          >
-            Lưu thủ công
-          </button>
+          {mode === "json" && (
+            <button
+              onClick={handleSave}
+              disabled={isTyping || (mode === "json" && !!jsonError)}
+              style={{
+                marginLeft: '16px',
+                padding: `8px 16px`,
+                fontSize: snap.app.baseFontSize,
+                cursor: isTyping || (mode === "json" && !!jsonError) ? 'not-allowed' : 'pointer',
+                background: isTyping || (mode === "json" && !!jsonError) ? '#9ca3af' : '#10b981',
+                color: 'white',
+                border: 'none',
+                borderRadius: '6px',
+                opacity: isTyping || (mode === "json" && !!jsonError) ? 0.6 : 1,
+                transition: 'all 0.2s ease',
+              }}
+            >
+              Lưu thủ công
+            </button>
+          )}
+
+          {mode === "javascript" && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <button
+                onClick={handleExecuteJS}
+                style={{
+                  padding: '8px 16px',
+                  background: '#8b5cf6',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontWeight: '500',
+                }}
+              >
+                Execute JS Config
+              </button>
+              <span style={{ fontSize: '13px', color: '#64748b' }}>
+                Chạy code để thay đổi config app
+              </span>
+            </div>
+          )}
         </div>
       </Toolbar>
 

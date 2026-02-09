@@ -11,6 +11,8 @@ const Sidebar = styled.aside<{ collapsed: boolean }>`
   position: fixed;
   height: 100%;
   z-index: 100;
+  left: 0;
+  top: 0;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.15);
 `;
 
@@ -34,7 +36,8 @@ const Logo = styled.div<{ collapsed: boolean }>`
 `;
 const Menu = styled.nav`
   flex: 1;
-  padding: 16px 0;
+  padding: 16px 10px;
+
 `;
 
 const MenuItem = styled(NavLink)`
@@ -45,6 +48,7 @@ const MenuItem = styled(NavLink)`
   text-decoration: none;
   transition: all 0.2s;
   position: relative;
+  border-radius: 8px;
 
   &.active {
     color: #fff;
@@ -72,9 +76,9 @@ const MenuItem = styled(NavLink)`
 `;
 
 const CollapsedMenuItem = styled(MenuItem) <{ collapsed: boolean }>`
-  justify-content: center;
-  padding: 12px 0;
-
+  justify-content: left;
+  padding: 12px 10px;
+  
   span {
     display: ${({ collapsed }) => (collapsed ? "none" : "inline")};
   }
